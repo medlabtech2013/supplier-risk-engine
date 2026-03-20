@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Supplier Risk Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body style="margin:0; font-family: Arial; background:#f4f6f8;">
+
+<!-- HEADER -->
+<div style="background:#1f2937; color:white; padding:15px 30px; display:flex; justify-content:space-between; align-items:center;">
+    <h2>Supplier Risk Intelligence</h2>
+    <button onclick="logout()" style="background:red; color:white; border:none; padding:8px 15px; cursor:pointer;">Logout</button>
+</div>
+
+<!-- MAIN CONTAINER -->
+<div style="padding:30px;">
+
+    <!-- UPLOAD CARD -->
+    <div style="background:white; padding:20px; border-radius:10px; margin-bottom:20px; box-shadow:0px 2px 8px rgba(0,0,0,0.1);">
+        <h3>Upload Supplier File</h3>
+        <input type="file" id="fileInput">
+        <button onclick="uploadFile()">Upload</button>
+        <button onclick="loadData()">Analyze Suppliers</button>
+        <button onclick="downloadPDF()">Download PDF</button>
+    </div>
+
+    <!-- CHART CARD -->
+    <div style="background:white; padding:20px; border-radius:10px; margin-bottom:20px; box-shadow:0px 2px 8px rgba(0,0,0,0.1);">
+        <h3>Risk Distribution</h3>
+        <canvas id="riskChart"></canvas>
+    </div>
+
+    <!-- TABLE CARD -->
+    <div style="background:white; padding:20px; border-radius:10px; box-shadow:0px 2px 8px rgba(0,0,0,0.1);">
+        <h3>Supplier Results</h3>
+        <table border="1" id="resultsTable" style="width:100%; border-collapse:collapse;">
+            <thead style="background:#e5e7eb;">
+                <tr>
+                    <th>Supplier</th>
+                    <th>Risk Score</th>
+                    <th>Risk Level</th>
+                    <th>Flags</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+
+<script>
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+        window.location.href = "/login-ui";
+    }
+
+async function uploadFile() {
+    const fileInput = document.getElementById("fileInput");
+
+    if (!fileInput.files.length) {
+        alert("Please select a file first");
+        return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    const response = await fetch("/upload", {
+        method: "POST",
+        headers: {
+            "Authorization": "Bearer " + token
+        },
+        body: formData
+    });
+
+    if (response.status === 401) {
+        alert("Session expired. Please login again.");
+        localStorage.removeItem("token");
+        window.location.href = "/login-ui";
+        return;
+    }
+
+    alert("File uploaded!");
+}
+
+async function loadData() {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch('/analyze', {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    if (response.status === 401) {
+        alert("Session expired. Please login again.");
+        localStorage.removeItem("token");
+        window.location.href = "/login-ui";
+        return;
+    }
+
+    const data = await response.json();
+
+    const table = document.querySelector("#resultsTable tbody");
+    table.innerHTML = "";
+
+    let counts = { HIGH: 0, MEDIUM: 0, LOW: 0 };
+
+    data.results.forEach(row => {
+        const tr = document.createElement("tr");
+
+        let color = "";
+        if (row.risk_level === "HIGH") color = "red";
+        if (row.risk_level === "MEDIUM") color = "orange";
+        if (row.risk_level === "LOW") color = "green";
+
+        counts[row.risk_level]++;
+
+        tr.innerHTML = `
+            <td>${row.supplier}</td>
+            <td>${row.risk_score}</td>
+            <td style="color:${color}; font-weight:bold;">${row.risk_level}</td>
+            <td>${row.flags}</td>
+        `;
+
+        table.appendChild(tr);
+    });
+
+    renderChart(counts);
+}
+
+function renderChart(counts) {
+    const ctx = document.getElementById('riskChart').getContext('2d');
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['HIGH', 'MEDIUM', 'LOW'],
+            datasets: [{
+                label: 'Risk Distribution',
+                data: [counts.HIGH, counts.MEDIUM, counts.LOW]
+            }]
+        }
+    });
+}
+
+function downloadPDF() {
+    const token = localStorage.getItem("token");
+
+    fetch('/download/pdf', {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    })
+    .then(response => response.blob())
+    .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        window.open(url);
+    });
+}
+
+function logout() {
+    localStorage.removeItem("token");
+    window.location.href = "/login-ui";
+}
+
+function logout() {
+    localStorage.removeItem("token");
+    window.location.href = "/login-ui";
+}
+
+</script>
+
+</body>
+</html>

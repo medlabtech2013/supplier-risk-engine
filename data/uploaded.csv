@@ -1,0 +1,6 @@
+supplier_id,name,email,tax_id,bank_account,address
+1,ABC Corp,abc@email.com,12345,111111,New York
+2,XYZ LLC,,67890,222222,Chicago
+3,ABC Corp,abc@email.com,12345,111111,New York
+4,Global Inc,global@email.com,,333333,Atlanta
+5,Quick Supply,quick@email.com,99999,,Dallas
